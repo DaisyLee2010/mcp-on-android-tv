@@ -30,6 +30,9 @@ class McpServerTools(
         addSendNavKeyEventTool()
         addTypeTextTool()
         addTapScreenTool()
+        addOpenUrlTool()
+        addRunShellTool()
+        addGetCurrentAppTool()
     }
 
     private fun addLaunchTvAppTool() {
@@ -299,5 +302,154 @@ class McpServerTools(
                 )
             }
         }
+    }
+
+    private fun addOpenUrlTool() {
+        server.addTool(
+            name = "open_url",
+            description = "Opens a URL on the device with an ACTION_VIEW intent, optionally in a specific package.",
+            inputSchema = Tool.Input(
+                properties = buildJsonObject {
+                    putJsonObject("url") {
+                        put("type", "string")
+                        put("description", "The URL to open.")
+                    }
+                    putJsonObject("package") {
+                        put("type", "string")
+                        put("description", "Optional package name to handle the URL.")
+                    }
+                },
+                required = listOf("url")
+            )
+        ) { request ->
+            val url = request.arguments["url"]?.jsonPrimitive?.content?.trim()
+                ?: return@addTool CallToolResult(
+                    content = listOf(TextContent("The 'url' parameter is required."))
+                )
+            if (url.isEmpty() || url.any { it.isWhitespace() || it == '"' }) {
+                return@addTool CallToolResult(
+                    content = listOf(TextContent("Invalid url: must be a non-empty string without whitespace or quotes."))
+                )
+            }
+            val pkg = request.arguments["package"]?.jsonPrimitive?.content?.trim()?.takeIf { it.isNotEmpty() }
+            if (pkg != null && pkg.any { it.isWhitespace() || it == '"' }) {
+                return@addTool CallToolResult(
+                    content = listOf(TextContent("Invalid package: must not contain whitespace or quotes."))
+                )
+            }
+
+            val command = buildString {
+                append("shell am start -a android.intent.action.VIEW -d \"")
+                append(url)
+                append("\"")
+                if (pkg != null) {
+                    append(" -p ")
+                    append(pkg)
+                }
+            }
+            val result = adb.adbCommand(command)
+            logger.d { "open_url: $result" }
+
+            if (result.startsWith("Error")) {
+                CallToolResult(
+                    content = listOf(TextContent("Failed to open URL: $result"))
+                )
+            } else {
+                val body = result.trim().ifEmpty { "URL opened successfully." }
+                CallToolResult(
+                    content = listOf(TextContent(body))
+                )
+            }
+        }
+    }
+
+    private fun addRunShellTool() {
+        server.addTool(
+            name = "run_shell",
+            description = "Executes a shell command on the device through the app's ADB connection and returns its output.",
+            inputSchema = Tool.Input(
+                properties = buildJsonObject {
+                    putJsonObject("command") {
+                        put("type", "string")
+                        put("description", "The shell command to execute on the device.")
+                    }
+                },
+                required = listOf("command")
+            )
+        ) { request ->
+            val command = request.arguments["command"]?.jsonPrimitive?.content
+                ?: return@addTool CallToolResult(
+                    content = listOf(TextContent("The 'command' parameter is required."))
+                )
+            if (command.isBlank()) {
+                return@addTool CallToolResult(
+                    content = listOf(TextContent("The 'command' parameter must not be empty."))
+                )
+            }
+
+            val result = adb.adbShellCommand(command)
+            logger.d { "run_shell: $result" }
+
+            CallToolResult(
+                content = listOf(TextContent(result.ifEmpty { "(no output)" }))
+            )
+        }
+    }
+
+    private fun addGetCurrentAppTool() {
+        server.addTool(
+            name = "get_current_app",
+            description = "Returns the package (and activity, when available) of the app currently in the foreground.",
+            inputSchema = Tool.Input(),
+        ) {
+            val result = adb.adbCommand("shell dumpsys window")
+            logger.d { "get_current_app: ${result.take(200)}" }
+
+            if (result.startsWith("Error")) {
+                return@addTool CallToolResult(
+                    content = listOf(TextContent("Failed to query the foreground app: $result"))
+                )
+            }
+
+            val focus = parseForegroundApp(result)
+            if (focus == null) {
+                CallToolResult(
+                    content = listOf(TextContent("Could not determine the foreground app."))
+                )
+            } else {
+                val (pkg, activity) = focus
+                val body = buildString {
+                    append("package: ")
+                    append(pkg)
+                    if (activity != null) {
+                        append("\nactivity: ")
+                        append(activity)
+                    }
+                }
+                CallToolResult(
+                    content = listOf(TextContent(body))
+                )
+            }
+        }
+    }
+
+    private fun parseForegroundApp(dumpsysWindow: String): Pair<String, String?>? {
+        // e.g. mCurrentFocus=Window{e92b0bd u0 com.pkg/.Activity}
+        val component = Regex("""([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/(\S+)""")
+        for (key in listOf("mCurrentFocus=", "mFocusedApp=")) {
+            val line = dumpsysWindow.lines().firstOrNull { it.contains(key) } ?: continue
+            val value = line.substringAfter(key)
+            if (value.startsWith("null")) continue
+            val match = component.find(value) ?: continue
+            val pkg = match.groupValues[1]
+            var activity = match.groupValues[2].trimEnd('}', ')', ',', ']', '"')
+            activity = when {
+                activity.startsWith(".") -> pkg + activity
+                activity.contains(".") -> activity
+                else -> "$pkg.$activity"
+            }
+            return pkg to activity
+        }
+        return null
     }
 }

@@ -35,7 +35,10 @@ The MCP server currently supports the following tools:
 - [x] **send_key_event** — Send a key event to the device.  
 - [x] **send_nav_key_event** — Send a navigational key event (up, down, left, right, select, back, home).  
 - [x] **type_text** — Type text into the current input field.  
-- [x] **tap_screen** — Tap the screen at specific coordinates. 
+- [x] **tap_screen** — Tap the screen at specific coordinates.  
+- [x] **open_url** — Open a URL with an ACTION_VIEW intent, optionally in a specific package.  
+- [x] **run_shell** — Execute a shell command on the device and return its output.  
+- [x] **get_current_app** — Get the package (and activity) of the foreground app. 
 
 ## Installation & Usage
 

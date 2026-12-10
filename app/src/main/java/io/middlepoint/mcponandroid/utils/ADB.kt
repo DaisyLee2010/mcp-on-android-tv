@@ -519,6 +519,29 @@ class ADB(
     }
 
     /**
+     * Run a device shell command through the ADB connection and get stdout
+     * plus stderr (when non-empty). The command is passed to `adb shell` as
+     * a single argument so quoting inside it is preserved.
+     */
+    fun adbShellCommand(command: String): String {
+        val process = adb(false, listOf("shell", command))
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        val errors = process.errorStream.bufferedReader().use { it.readText() }
+        val exitCode = process.waitFor()
+        logger.d { "exitCode: $exitCode" }
+        val combined =
+            buildString {
+                append(output.trimEnd())
+                if (errors.isNotBlank()) {
+                    if (isNotEmpty()) append('\n')
+                    append("STDERR: ")
+                    append(errors.trimEnd())
+                }
+            }
+        return if (exitCode == 0) combined else "Error ($exitCode): $combined"
+    }
+
+    /**
      * Write a debug message to the user
      */
     fun debug(msg: String) {
