@@ -15,7 +15,7 @@ By leveraging ADB (Android Debug Bridge), it allows local network control of you
 
 - **Simpler ADB setup**: On Android TV, ADB debugging can be activated and connected to without requiring pairing.
 - **Stable local connection**: Unlike wireless debugging on phones, the connection does not cycle, giving you a direct link to the device.
-- **MCP integration**: With MCP layered on top of ADB, any LLM client supporting custom MCP servers (such as [Goose](https://github.com/goose-ai) or [Claude Desktop](https://claude.ai)) can act as a controller for your TV.
+- **MCP integration**: With MCP layered on top of ADB, any LLM client supporting custom MCP servers (such as [Goose](https://github.com/goose-ai), [Claude Desktop](https://claude.ai), or Muse) can act as a controller for your TV.
 
 ⚠️ **Note**: For security reasons this should only be made to work on your local network, exposing your TV to the internet is a big risk.
 
@@ -49,7 +49,7 @@ The MCP server currently supports the following tools:
 3. Launch the app — it will display the **MCP Ready** screen with:
     - Device details
     - MCP server address to connect to
-4. On your LLM client (e.g., Goose, Claude Desktop):
+4. On your LLM client (e.g., Goose, Claude Desktop, Muse):
     - Create a new connector/extension.
     - Enter the server address from your TV.
 5. Start using natural language to control your TV:
