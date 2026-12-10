@@ -4,6 +4,8 @@ A Model Context Protocol (MCP) server running directly on your Android TV device
 
 By leveraging ADB (Android Debug Bridge), it allows local network control of your Android TV through any LLM agent or client that supports remote MCP servers. This makes it possible to open apps, list apps, and run other commands on your TV using natural language.
 
+> **Origin:** This project is based on [mcp-on-android-tv](https://github.com/MiddlePoint-Solutions/mcp-on-android-tv) by MiddlePoint Solutions (MIT), with additional MCP tools on top. Full credit for the original app goes to them.
+
 > ⚠️ **Work in Progress**  
 > This project is in an early stage of development. Features may be incomplete, unstable, or subject to change.  
 > Contributions and feedback are very welcome as the project evolves.
